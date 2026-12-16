@@ -52,3 +52,34 @@ test('同梱コマンドで診断を開始し一問ずつ進行',()=>{
     assert.equal(JSON.parse(execFileSync(process.execPath,['scripts/muse.mjs'],{input})).key,key);
   }
 });
+
+const invoke=q=>JSON.parse(execFileSync(process.execPath,['scripts/muse.mjs'],{input:JSON.stringify(q)}));
+test('決定直後から成長オフでも同じ設定を使い、会話中の一時指定は持ち越さない',()=>{
+  const done=invoke({op:'setup',answers:[2,3,2,1,1,3,3,2,2,1,1,1]});
+  for(const input of [{session:done.session},{config:done.config},done.config]){
+    const context=invoke({op:'context',...input});
+    assert.equal(context.persona,'参謀');
+    assert.equal(context.growthEnabled,false);
+    assert.equal(context.settings.tone,'敬語');
+    assert.equal(context.settings.firstPerson,'私');
+    const reply=invoke({op:'respond',session:context.session,message:'短くしました。'});
+    assert.match(reply.text,/^承知しました。/);
+    const once=invoke({op:'plan',session:reply.session,goal:'旅行',initiative:5});
+    assert(once.suggest);
+    assert(!invoke({op:'plan',session:once.session,goal:'旅行'}).suggest);
+    const raw=invoke({op:'respond',session:reply.session,only:true,message:'原稿'});
+    assert.equal(raw.text,'原稿');
+  }
+});
+test('成長オンでも設定確認では学習しない。言語変更後も設定と成長を保持',()=>{
+  const done=invoke({op:'setup',answers:[2,5,3,2,3,2,2,4,5,1,2,1]});
+  const a=invoke({op:'context',session:done.session,userText:'ありがとう'});
+  assert.equal(a.growth.activeDays,0);
+  assert.equal(a.settings.tone,'関西弁');
+  const b=invoke({op:'grow',session:a.session,signal:{warm:true},id:'first'});
+  const c=invoke({op:'context',lang:'en',session:b.session});
+  assert.equal(c.persona,'Guide');
+  assert.equal(c.growth.activeDays,1);
+  assert.equal(c.settings.firstPerson,'うち');
+  assert.equal(invoke({op:'context',session:c.session,lang:'ja'}).persona,'気配り上手');
+});

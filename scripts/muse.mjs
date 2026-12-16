@@ -83,7 +83,27 @@ function settingsOnly(settings={}) {
   return result;
 }
 
+// Accept setup.config, its spread form, or just the previous session. Never
+// let configuration data supply an operation, a storage identity or consent.
+const conversationOps=['context','respond','grow','plan','collect','decide','customize'];
+function confirmedConfig(value){
+  if(!value || typeof value.persona!=='string' || typeof value.growth!=='boolean')
+    throw Error('確定した設定が必要です');
+  return {persona:stable(value.persona),growth:value.growth,settings:settingsOnly(value.settings)};
+}
 async function main(q) {
+  let config;
+  if(conversationOps.includes(q.op) && !q.useCheckpoint){
+    const supplied=q.config ?? (q.settings && q.persona ? q : null);
+    const carried=q.session?.config;
+    if(supplied) config=confirmedConfig(supplied);
+    else if(carried && (!q.persona || stable(q.persona)===stable(carried.persona)))
+      config=confirmedConfig(carried);
+    if(config){
+      if(q.persona && stable(q.persona)!==config.persona) throw Error('設定と相棒が一致しません');
+      q={...config.settings,growth:config.growth,persona:config.persona,...q};
+    }else if(!q.persona && q.session?.persona) q.persona=q.session.persona;
+  }
   q=normalizeRequest(q);
   // Context supplied by a host may be useful for answering, never for learning
   // or approving a change. A preview must not even create a reset ticket.
@@ -99,7 +119,11 @@ async function main(q) {
   const profiles = readProfiles(source);
   const lang=q.lang;
   const local=lang!=='ja';
-  if(q.op==='setup') return setupStep(lang,source,q.answers);
+  if(q.op==='setup'){
+    const step=setupStep(lang,source,q.answers);
+    if(step.key==='done') step.session={persona:stable(step.config.persona),config:step.config,lang};
+    return step;
+  }
   if (q.op==='menu') return {text:menu(lang,source,q.detail===true)};
   if (q.op==='profiles' && local) return profiles.map(p=>{
     const [style,rhythm,,research,work,extra]=lines(p,lang);
@@ -122,7 +146,7 @@ async function main(q) {
       await save(path,record);
       return {status:'saved'};
     }
-    if(!['resume','respond','grow','plan','collect','decide','customize'].includes(q.op))
+    if(q.op!=='resume' && !conversationOps.includes(q.op))
       throw Error('復元対象外の操作です');
     const record=await load(path,null);
     if(record) record.persona=stable(record.persona);
@@ -172,7 +196,7 @@ async function main(q) {
   const stored = !enabled ? null : persistent ? await load(bondFile,null) :
     stable(q.session?.persona)===base.name ? q.session.bond : null;
   const prior = enabled ? currentBond(stored,base.name,seed) : null;
-  const next = q.op==='customize' ? customize(prior,q) :
+  const next = q.op==='context' ? prior : q.op==='customize' ? customize(prior,q) :
     enabled && (q.userText || q.signal) ? grow(base,prior,q) : prior;
   const profile = adapt(base,next,q);
   // Keep the user's explicit priorities and opt-outs when learning is paused.
@@ -180,6 +204,15 @@ async function main(q) {
     Object.entries(pref).filter(([key])=>['priority','suggest'].includes(key))) : pref;
   let result;
   switch(q.op) {
+    case 'context': {
+      const [style,rhythm]=local?lines(base,lang):[base.style,base.rhythm];
+      const settings={};
+      for(const key of ['energy','humor','initiative','curiosity','distance','tone','firstPerson','address'])
+        if(q[key]!==undefined) settings[key]=q[key];
+      result={persona:label(base.name,lang),style,rhythm,settings:settingsOnly(settings),growthEnabled:enabled,
+        ...(enabled?{boundaries:{stopJokes:prior.muted,distance:prior.distant}}:{})};
+      break;
+    }
     case 'resume':
       result={status:'restored',persona:label(base.name,lang),settings:q.settings,growthEnabled:enabled,
         ...(file ? {preference:visiblePref(effective)} : {}),
@@ -204,6 +237,11 @@ async function main(q) {
     if (persistent && next!==prior) await save(bondFile,next);
     result.growth=local ? translatedView(growthView(next),base,next,lang) : growthView(next);
     if (!persistent) result.session={persona:base.name,bond:next,lang};
+  }
+  if(config && !persistent){
+    result.session={...result.session,persona:base.name,lang,config};
+    if(!enabled && q.session?.bond && stable(q.session.persona)===base.name)
+      result.session.bond=currentBond(q.session.bond,base.name,seed);
   }
   return result;
 }
