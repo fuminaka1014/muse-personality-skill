@@ -15,14 +15,97 @@ h2{font:700 28px serif;margin:0}p{margin:8px 0 16px}small,label,#status{color:#4
 blockquote{background:#edf5ee;margin:8px 0 18px;padding:14px;border-radius:0 15px 15px 15px}
 #copy,textarea{width:100%;margin-top:16px}
 textarea{height:150px}select{padding:5px 10px;margin-left:8px}#status{min-height:26px}
+#hits,#evidence,#answer{white-space:pre-line;overflow-wrap:anywhere}
+#work{overflow:auto}table{border-collapse:collapse;font-size:14px}th,td{padding:6px;border:1px solid #adc0b7}
+#docs{font:inherit;padding:10px;border:1px solid #adc0b7;border-radius:8px}
+h3{margin:1.5rem 0 .5rem}summary{cursor:pointer;color:#145747}
+#remember{background:#145747;color:white}#forget,#remember{margin:4px 0;padding:8px 10px}
+#chatSettings{padding:15px;background:white;border:1px solid #e4e0d6;border-radius:16px}
+#chatSettings summary{font-weight:600}
+#chatMenu{white-space:pre-wrap;font:clamp(12px,3.3vw,16px)/1.9 system-ui,sans-serif}
+#openMenu{background:#145747;color:white;width:100%;font-size:15px}
+#menuStatus{margin:5px 0;font-size:14px}
+#paths,#reactions,#bondForm div{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#paths button{flex:1}#growthLab button{font-size:14px;padding:7px 10px}
+#growthLab button:disabled{opacity:.5;cursor:default}
+#bondInput{min-width:0;flex:1;padding:8px;border:1px solid #adc0b7;border-radius:10px;font:inherit}
+#bondReply{white-space:pre-line}#bondStatus{font-size:14px;color:#42635a}
+#growthLab h2{margin-top:8px;font-size:clamp(21px,4vw,28px)}
+dialog{width:min(420px,90vw);border:1px solid #adc0b7;border-radius:18px;color:inherit;padding:24px}
+dialog::backdrop{background:#142b2866}
+dialog h2{font:700 20px/1.5 system-ui}
+dialog form{display:flex;gap:12px;justify-content:flex-end}
+dialog button{padding:9px 15px}#deleteReset{background:#9d3027;color:white}
+#tuning{margin:14px 0;padding:12px;border:1px solid #adc0b7;border-radius:14px;min-width:0}
+#tuning input[type=text]{width:48%;font:inherit;padding:6px}
+#sliders label{display:flex;justify-content:space-between;gap:6px;align-items:center;border-bottom:1px solid #adc0b755;padding:6px 0;font-size:14px;flex-wrap:wrap}
+#sliders span{font-variant-numeric:tabular-nums}
+#bondName{overflow-wrap:anywhere}
+@media(max-width:540px){nav{grid-template-columns:repeat(2,1fr)}nav button{padding:8px 2px;font-size:15px}}
 </style>
 <main>
 <header>MUSE / PERSONALITY 08</header>
 <h1>誰と話してみたい？</h1>
-<p>「明日の発表、まだ何も書けてない」</p>
+<p><label>設定メニューと成長デモの言語 <select id="locale"><option value="ja">日本語</option><option value="en">English</option><option value="zh">简体中文</option></select></label></p>
+<details id="chatSettings" open>
+<summary data-en="Ask Muse for personality settings" data-zh="向 Muse 询问性格设置">「性格設定」とMuseに聞いたら</summary>
+<pre id="chatMenu"></pre>
+<button id="openMenu">設定メニューから始める本文をコピー</button>
+<p id="menuStatus" role="status"></p>
+<textarea hidden readonly id="menuFallback" aria-label="設定メニュー用の本文"></textarea>
+<small>全文をMuseに貼って送信してください。設定済みなら「性格設定」の一言で開けます。</small>
+</details>
+<p>同じ「夕食のお店を選んで」でも、どう変わる？</p>
 <nav aria-label="相棒を選択"></nav>
+<article id="growthLab">
+<small data-en="Personality growth demo" data-zh="性格成长体验">会話で育つ相棒　／　体験用</small>
+<h2 data-en="One style, two conversations" data-zh="同样的性格，不同的经历">同じ相棒、違う思い出。</h2>
+<p data-en="Try the detour twice in chat A and the fact check twice in chat B. Compare the two choices." data-zh="在对话 A 中肯定两次探索，在对话 B 中肯定两次核实，看看选择有何不同。">上で選んだ相棒と、二つの会話を別々に進められます。片方では「寄り道」、もう片方では「裏取り」を二度ずつ喜んでみてください。</p>
+<label><input id="growing" type="checkbox"> <span data-en="Enable growth in this demo" data-zh="开启模拟成长">この画面で性格の成長をオンにする</span></label>
+<div id="paths">
+  <button id="pathA" data-en="Chat A" data-zh="对话 A">会話 A</button>
+  <button id="pathB" data-en="Chat B" data-zh="对话 B">会話 B</button>
+</div>
+<fieldset id="tuning">
+<legend id="tuneTitle"></legend>
+<form id="rename"><input type="text" id="nickname" maxlength="32" autocomplete="off"><button id="applyName"></button></form>
+<p id="elapsed"></p><button id="advance"></button> <button id="month"></button>
+<details><summary id="detailsTitle"></summary><small id="metricTitle"></small><div id="sliders"></div></details>
+</fieldset>
+<div id="bondResult" aria-live="polite">
+  <small id="bondName"></small>
+  <blockquote id="bondReply"></blockquote>
+  <small data-en="Training recommendation" data-zh="培训建议">同じ研修を選ぶと</small>
+  <p id="bondDecision"></p>
+  <details><summary data-en="Speech text and traits" data-zh="朗读稿与性格变化">読み上げ前の文章と変化</summary><p id="bondSpeech"></p><p id="bondTraits"></p></details>
+</div>
+<div id="reactions">
+  <button>寄り道が楽しかった</button><button>裏取りが助かった</button>
+  <button>面白い、笑った</button><button>もっと提案して</button>
+  <button>ありがとう</button><button>休憩してよかった</button>
+  <button>提案は控えて</button><button>冗談はやめて</button><button>合格した！</button><button>疲れた</button>
+</div>
+<form id="bondForm">
+  <label for="bondInput" data-en="Try your own feedback" data-zh="用自己的话试试">自分の言葉で反応を試す</label>
+  <div><input id="bondInput" maxlength="140" autocomplete="off" placeholder="例　ひと息つけてよかった"><button data-en="Apply" data-zh="应用">反映</button></div>
+</form>
+<p id="bondStatus" role="status"></p>
+<button id="clearBond" data-en="Reset growth for this chat" data-zh="重置本次对话的成长">この会話の成長をリセット</button>
+<p><small data-en="Short responses in Japanese, English and Chinese work locally. Reloading clears the demo. Your chats are never sent or copied." data-zh="支持日英中三种语言的简短反馈。模拟数据仅在本页使用，刷新后清除，不会发送或复制。">日本語・英語・中国語の短い反応を判別するローカルデモです。送信・保存はせず、再読み込みで消えます。下のコピーには体験中の会話を含めません。</small></p>
+</article>
 <article aria-live="polite">
 <h2 id="name"></h2><p id="style"></p>
+<small>架空の8店で比較・実際の検索や予約は行いません</small>
+<p><label>一人の予算<select id="budget"><option value="4000">4,000円</option><option value="3000">3,000円</option><option value="1500">1,500円</option></select></label></p>
+<small>調べ方</small><p id="search"></p>
+<small id="axes"></small><blockquote id="result"></blockquote>
+<small>作業結果</small><p id="output"></p>
+<p id="extra"></p>
+<label><input type="checkbox" id="quiet"> 次の外食も静かさ優先</label><br>
+<label><input type="checkbox" id="noExtras"> 外食では追加提案を控えて</label>
+<p><small>このページを閉じると好みはリセットされます。選んだ好みはコピーに含まれます。</small></p>
+<hr>
+<p>「明日の発表、まだ何も書けてない」</p>
 <small>テキスト</small><blockquote id="text"></blockquote>
 <small>読み上げ原稿 ｜ <span id="tone"></span></small><p id="voice"></p>
 </article>
@@ -32,24 +115,250 @@ textarea{height:150px}select{padding:5px 10px;margin-left:8px}#status{min-height
 <div id="status" role="status"></div>
 <textarea hidden readonly aria-label="貼り付け用の本文"></textarea>
 <small>コピーした全文をMuseのチャットに貼り付けてください。冗談の量は貼り付け後の会話に反映されます。</small>
+<article>
+<h2>仕事の進め方を比べる</h2>
+<p>新入社員向けに、30分以内の研修を一つ選びます。上の相棒を切り替えると同じ5案を別の視点で比べます。</p>
+<small>今回の相棒と判断基準</small><p id="policy"></p>
+<small>返答</small><blockquote id="answer"></blockquote>
+<small>作ったもの</small><div id="work"></div>
+<small>読み上げに渡す文章</small><p id="speech"></p>
+<details><summary>根拠と選考結果を見る</summary><div id="evidence"></div></details>
+<h3>次回へのフィードバック</h3>
+<label>次の研修で優先すること <select id="priority"></select></label>
+<p><label><input type="checkbox" id="mute"> 研修の追加提案を止める</label></p>
+<button id="remember">この進め方がよかった</button>
+<button id="forget">研修の好みを消す</button>
+<p id="history" role="status"></p>
+<small>この画面での試行用です。学んだ好みは再読み込みで消え、コピーにも含まれません。</small>
+<h3>自分の資料で試す</h3>
+<label for="docs">メモを一行ずつ貼ると、相棒が調べる順に関連箇所を抜き出します。研修の採点には使いません。</label>
+<textarea id="docs">座学には休憩が必要。
+公式の研修時間を確認した。
+最後に記念写真を撮る。
+今日から開始できる。
+字幕の希望を事前に聞く。
+初めての役割を試す。
+製品の歴史を学べる。
+準備不要で始められる。</textarea>
+<div id="hits"></div>
+</article>
+<dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetBody">
+<h2 id="resetTitle"></h2><p id="resetBody"></p>
+<form method="dialog"><button id="cancelReset" value="cancel" autofocus>キャンセル</button><button id="deleteReset" value="delete">消す</button></form>
+</dialog>
 </main>
 <script>
-const {skill, profiles} = /*DATA*/;
+/*LOGIC*/
+const {skill, profiles, actions, workshop} = /*DATA*/;
 const el = id => document.getElementById(id);
-const nav = document.querySelector('nav'), field = document.querySelector('textarea');
+const nav = document.querySelector('nav'), field = document.querySelector('textarea[aria-label="貼り付け用の本文"]');
 
+const locale=()=>el('locale').value;
+const tr=(ja,en,zh)=>({ja,en,zh})[locale()];
+const originalButtons=[...el('reactions').children].map(b=>b.textContent);
+function chooseLanguage() {
+  for(const node of document.querySelectorAll('[data-en]')){
+    node.dataset.ja??=node.textContent;
+    node.textContent=node.dataset[locale()];
+  }
+  for(const id of ['growthLab','chatSettings']) el(id).lang=locale()==='zh'?'zh-CN':locale();
+  el('bondInput').placeholder=tr('例　ひと息つけてよかった','The break helped','休息很有帮助');
+  el('chatMenu').textContent=menu(locale(),skill);
+  el('openMenu').textContent=tr('設定メニューから始める本文をコピー','Copy setup prompt','复制设置提示词');
+  el('menuFallback').hidden=true;
+  el('menuStatus').textContent='';
+  clearResult();
+  const captions=tr(originalButtons,
+    ['I loved the detour','The fact check helped','That was hilarious!','More suggestions','Thank you','The break helped','Fewer suggestions','No more jokes','I passed!','I’m exhausted'],
+    ['我喜欢这次探索','核实很有帮助','太好笑了！','多提建议','谢谢','休息很有帮助','少提建议','别开玩笑','我通过了！','好累']);
+  [...el('reactions').children].forEach((b,i)=>b.textContent=captions[i]);
+  [...nav.children].forEach((b,i)=>b.textContent=label(profiles[i][0],locale()));
+  showBond();
+}
+el('locale').onchange=chooseLanguage;
+el('openMenu').onclick=()=>copyToMuse(skill+'\n'+tr('この会話でこのスキルを使って。まず性格設定メニューを表示して。設定はまだ変更しないで。','Use this skill. Show the personality menu in English without changing anything.','请使用这个技能，用简体中文显示性格设置菜单，暂时不要更改设置。'),el('menuFallback'),el('menuStatus'));
 let current;
+const people = readProfiles(skill);
+const histories = new Map();
+let channel = 'A', sequence = 0;
+function bondKey() {return current[0]+'-'+channel;}
+const simulatedDays=new Map(), started=Date.now();
+const demoState=()=>histories.get(bondKey()) ?? newBond(current[0],channel);
+const demoNow=()=>started+(simulatedDays.get(bondKey())||0)*dayMs;
+function changeSettings(change){
+  histories.set(bondKey(),customize(demoState(),change));
+  showBond();
+}
+el('rename').onsubmit=e=>{e.preventDefault();changeSettings({name:el('nickname').value});};
+for(const [id,days] of [['advance',7],['month',30]]) el(id).onclick=()=>{
+  simulatedDays.set(bondKey(),(simulatedDays.get(bondKey())||0)+days);
+  showBond();
+};
+function renderSettings(state,view,active){
+  el('tuning').disabled=!active;
+  el('tuneTitle').textContent=tr('成長シミュレーション','Growth simulation','成长模拟');
+  el('nickname').value=state.nickname;
+  el('nickname').placeholder=tr('相棒の名前','Nickname','搭档昵称');
+  el('nickname').setAttribute('aria-label',el('nickname').placeholder);
+  el('applyName').textContent=tr('名前を反映','Set name','保存昵称');
+  el('advance').textContent=tr('7日進める','+7 days','推进7天');
+  el('month').textContent=tr('30日進める','+30 days','推进30天');
+  el('elapsed').textContent=tr('体験開始から '+(simulatedDays.get(bondKey())||0)+' 日 ｜ 良い交流 '+view.activeDays+' 日',
+    'Day '+(simulatedDays.get(bondKey())||0)+' · Positive days '+view.activeDays,
+    '第 '+(simulatedDays.get(bondKey())||0)+' 天 · 积极互动 '+view.activeDays+' 天');
+  el('detailsTitle').textContent=tr('成長の数値と固定','Traits and locks','成长数值与锁定');
+  el('metricTitle').textContent=tr('初期 → 現在 → 目標 ｜ チェックで固定','Initial → Current → Target · Check to lock','初始 → 当前 → 目标 · 勾选锁定');
+  const labels=tr(['全項目','ユーモア','積極性','発見','裏取り','休息','簡略化','親しさ'],
+    ['All','Humor','Initiative','Discovery','Verification','Rest','Simplicity','Familiarity'],
+    ['全部','幽默','主动性','探索','核实','休息','简化','亲近度']);
+  const focus=document.activeElement?.id;
+  el('sliders').replaceChildren();
+  ['all',...controls].forEach((key,i)=>{
+    const row=document.createElement('label'),box=document.createElement('input'),value=document.createElement('span');
+    box.type='checkbox';box.id='lock-'+key;
+    box.checked=key==='all'?state.locks.length===controls.length:state.locks.includes(key);
+    box.indeterminate=key==='all'&&state.locks.length>0&&!box.checked;
+    box.onchange=()=>changeSettings({[box.checked?'lock':'unlock']:[key]});
+    value.textContent=view.stats[key]?Object.values(view.stats[key]).join(' → '):key==='warmth'?view.closeness:'';
+    row.append(box,labels[i],value);el('sliders').append(row);
+    if(focus===box.id)box.focus();
+  });
+}
+function showBond(turn = {}) {
+  const person = people.find(p=>p.name===current[0]);
+  const active = el('growing').checked;
+  const state = demoState();
+  const lang=locale();
+  const view=growthView(active?state:newBond(person.name,channel),demoNow());
+  const now=lang==='ja'?view:translatedView(view,person,state,lang);
+  renderSettings(state,now,active);
+  const evolved = adapt(person,state,{...turn,growth:active,lang},demoNow());
+  const reply = respond(evolved,{lang,message:tr('明日は午前10時に集合だよ。','We meet tomorrow at 10 a.m.','明天上午10点集合。')});
+  const decision = decide(evolved,workshop);
+  el('pathA').setAttribute('aria-pressed',channel==='A');
+  el('pathB').setAttribute('aria-pressed',channel==='B');
+  el('bondName').textContent=(now.name?now.name+' · ':'')+label(person.name,lang)+tr(' ｜ 会話 ',' ｜ Chat ',' ｜ 对话 ')+channel+' ｜ '+(active ? now.closeness+' ・ '+now.trait : tr('成長オフ','Growth off','成长关闭'));
+  el('bondReply').textContent=reply.text;
+  el('bondSpeech').textContent=reply.speech;
+  const choices=tr([],['Pair practice','Video and quiz','Site visit'],['双人练习','视频和测验','实地参观']);
+  const picked=choices[workshop.options.findIndex(o=>o.name===decision.selected)]||decision.selected;
+  el('bondDecision').textContent=picked+' ｜ '+decision.policy.axes.map(a=>label(a,lang)).join(' → ')+(decision.suggestion ? (lang==='ja'?'。'+decision.suggestion:' · '+lines(person,lang)[5]) : '');
+  el('bondTraits').textContent=tr('ユーモア ','Humor ','幽默感 ')+now.wit+'/5 ・ '+tr('積極性 ','Initiative ','主动性 ')+now.initiative+'/5';
+  el('bondStatus').textContent=active ? '' : tr('成長オフの間は経験を追加・反映しません。','Growth is off. Experiences are paused.','成长已关闭，不会添加或应用经验。');
+  for(const control of document.querySelectorAll('#reactions button,#bondForm input,#bondForm button')) control.disabled=!active;
+}
+function react(userText) {
+  if (!el('growing').checked || !userText.trim()) return;
+  const person = people.find(p=>p.name===current[0]);
+  const t=normalizeRequest({id:String(++sequence),growth:true,userText,lang:locale()});
+  const previous=demoState();
+  const next=grow(person,previous,t,demoNow());
+  histories.set(bondKey(),next);
+  showBond(t);
+  const changed = ['mood','warmth','wit','initiative','paths','muted','distant']
+    .some(key=>JSON.stringify(previous[key])!==JSON.stringify(next[key]));
+  el('bondStatus').textContent=changed ? tr('会話 '+channel+' に反応を反映しました。','Feedback applied to chat '+channel+'.','反馈已应用于对话 '+channel+'。') : tr('今回は性格の変化はありません。','No change this time.','本次性格没有变化。');
+}
+for (const key of ['A','B']) el('path'+key).onclick=()=>{channel=key;showBond();};
+el('growing').onchange=()=>showBond();
+function confirmReset(title,body,apply) {
+  const dialog=el('resetDialog');
+  el('resetTitle').textContent=title;
+  el('resetBody').textContent=body;
+  el('cancelReset').textContent=tr('キャンセル','Cancel','取消');
+  el('deleteReset').textContent=tr('消す','Delete','删除');
+  dialog.returnValue='cancel';
+  dialog.onclose=()=>{if(dialog.returnValue==='delete') apply();};
+  dialog.showModal();
+}
+el('clearBond').onclick=()=>{
+  const key=bondKey();
+  const target=label(current[0],locale())+' / '+channel;
+  confirmReset(tr(target+' の成長を本当に消しますか？','Reset growth for '+target+'?', '确定要重置 '+target+' 的成长吗？'),
+    tr('この会話の相棒の名前、固定設定、親しさと育った性格が消えます。他の会話や相棒には影響しません。元には戻せません。',
+       'Nickname, locks, closeness and learned traits in this chat will be lost. Other chats and companions stay unchanged. This cannot be undone.',
+       '将清除此对话的昵称、锁定设置、亲密度和成长记录。不影响其他对话和搭档。无法撤销。'),
+    ()=>{histories.delete(key);simulatedDays.delete(key);showBond();});
+};
+for(const button of el('reactions').children) button.onclick=()=>react(button.textContent);
+el('bondForm').onsubmit=e=>{e.preventDefault();react(el('bondInput').value);el('bondInput').value='';};
+
+let preference = {};
+for (const key of terms.keys()) el('priority').add(new Option(key,key));
+function renderLab() {
+  const person = people.find(p => p.name === current[0]);
+  const result = decide(person,workshop,preference);
+  el('policy').textContent = person.name+' ｜ '+result.policy.axes.join(' → ');
+  el('answer').textContent = result.text;
+  el('speech').textContent = result.speech;
+  el('work').replaceChildren();
+  for (const item of result.work) {
+    if (item.checkpoint) el('work').append(item.checkpoint);
+    const table = Array.isArray(item.body[0]);
+    const box = document.createElement(table ? 'table' : 'ol');
+    for (const [i,row] of item.body.entries()) {
+      const line = document.createElement(table ? 'tr' : 'li');
+      if (table) {
+        for (const cell of row) {
+          const td = document.createElement(i ? 'td' : 'th');
+          td.textContent = cell;
+          line.append(td);
+        }
+      } else line.textContent = row;
+      box.append(line);
+    }
+    el('work').append(box);
+  }
+  const facts = result.sources.flatMap(o=>Object.values(o.facts).map(f=>o.name+' ｜ '+f.quote+'（'+f.source+'）'));
+  el('evidence').textContent = [...facts,'保留 ｜ '+result.held,'除外 ｜ '+result.excluded].join('\n');
+  el('history').textContent = result.policy.habit + (preference.priority ? ' ｜ '+preference.priority : '') +
+    (preference.suggest===false ? ' ｜ 追加提案なし' : '');
+  el('priority').value = preference.priority || person.first;
+  el('mute').checked = preference.suggest===false;
+  renderHits();
+}
+function renderHits() {
+  const text = el('docs').value;
+  const p = people.find(x=>x.name===current[0]);
+  const hits = text.trim() ? collect(plan(p,workshop,preference),[{source:'メモ',text}]) : [];
+  el('hits').textContent = hits.map(h=>h.axis+' ｜ '+h.line+'行目　'+h.quote).join('\n') || '該当する行はありません';
+}
+el('docs').oninput = renderHits;
+el('remember').onclick = () => {
+  preference = learn(preference,{priority:el('priority').value,helped:true,suggest:!el('mute').checked});
+  renderLab();
+};
+el('forget').onclick = () => confirmReset(
+  tr('研修の好みを本当に消しますか？','Delete training preferences?','确定要删除培训偏好吗？'),
+  tr('研修の優先条件と提案の設定が初期値に戻ります。相棒の成長は残ります。元には戻せません。',
+     'Training priorities and suggestions will reset. Companion growth is kept. This cannot be undone.',
+     '培训优先条件和建议设置将恢复默认值。保留搭档成长。无法撤销。'),
+  ()=>{preference={};renderLab();});
+
 function clearResult() {
   field.hidden = true;
   field.value = '';
   el('status').textContent = '';
 }
+function updateDinner() {
+  clearResult();
+  const action = actions.find(row => row[0] === current[0]);
+  const quiet = el('quiet').checked;
+  const plan = dinner(action, Number(el('budget').value), quiet, el('noExtras').checked);
+  el('axes').textContent = '優先順 ｜ ' + [...new Set([...(quiet ? ['快適さ'] : []), ...action.slice(2,4)])].join(' → ');
+  for (const key of ['search','result','output']) el(key).textContent = plan[key];
+  el('extra').textContent = plan.extra ? 'もう一歩 ｜ ' + plan.extra : '';
+}
+for (const key of ['budget','quiet','noExtras']) el(key).onchange = updateDinner;
 function select(profile) {
 
   clearResult();
   current = profile;
+  showBond();
+  updateDinner();
+  renderLab();
   ['name','style','text','tone','voice'].forEach((key,i) => el(key).textContent = profile[i]);
-  [...nav.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === profile[0]));
+  [...nav.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === label(profile[0],locale())));
 }
 for (const profile of profiles) {
   const button = document.createElement('button');
@@ -58,18 +367,26 @@ for (const profile of profiles) {
   nav.append(button);
 }
 select(profiles[0]);
+chooseLanguage();
 el('humor').onchange = clearResult;
 el('copy').onclick = async () => {
   const value = skill + '\nこのスキルをこの会話で使って。性格は' + current[0] +
-    '。冗談は' + el('humor').value + '。まず短く自己紹介して。';
+    '。冗談は' + el('humor').value + '。' +
+    (el('quiet').checked ? '次の外食も静かさ優先。' : '') +
+    (el('noExtras').checked ? '外食では追加提案なし。' : '') + '選んだ内容を反映した性格設定メニューを表示して。';
+  await copyToMuse(value+tr('',' Reply in English.',' 请用简体中文回答。'),field,el('status'));
+};
+async function copyToMuse(value,field,status) {
+  field.hidden = true;
+  field.value = '';
   try {
     await navigator.clipboard.writeText(value);
-    el('status').textContent = 'コピーしました。Museに貼り付けてください。';
+    status.textContent = tr('コピーしました。Museに貼り付けてください。','Copied. Paste into Muse.','已复制，请粘贴到 Muse。');
   } catch {
     field.value = value;
     field.hidden = false;
     field.select();
-    el('status').textContent = '選択した全文を手動でコピーしてください。';
+    status.textContent = tr('選択した全文を手動でコピーしてください。','Copy the selected text manually.','请手动复制所选全文。');
   }
 };
 
