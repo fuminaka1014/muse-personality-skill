@@ -1,7 +1,7 @@
 // The original storage keys stay stable across UI languages and upgrades.
 const aliases = {
   聞き上手:['Listener','倾听者','ナギ','Nagi','小凪'],応援団長:['Coach','助威队长','ハル','Haru','小春'],参謀:['Strategist','军师','レイ','Rei','玲'],発明家:['Inventor','发明家','コハク','Kohaku','琥珀'],
-  案内人:['Guide','向导','スミレ','Sumire','小堇'],探検家:['Explorer','探险家','ソラ','Sora','小空'],職人:['Maker','匠人','ツキ','Tsuki','小月'],語り部:['Storyteller','讲述者','アオ','Ao','小青'],
+  気配り上手:['Guide','向导','スミレ','Sumire','小堇','案内人'],探検家:['Explorer','探险家','ソラ','Sora','小空'],職人:['Maker','匠人','ツキ','Tsuki','小月'],語り部:['Storyteller','讲述者','アオ','Ao','小青'],
   快適さ:['comfort','舒适度'],手軽さ:['simplicity','便捷性'],即応性:['speed','即时性'],
   実現性:['feasibility','可行性'],確実性:['reliability','可靠性'],費用対効果:['value','性价比'],
   意外性:['novelty','新意'],配慮:['accessibility','周到性'],発見:['discovery','探索'],余韻:['atmosphere','氛围'],
@@ -104,7 +104,7 @@ const personaLines={
   発明家:[
     ['Time for a little experiment.','Hear me out.','Ouch. Let’s call today a prototype.','Compare the usual route with an unexpected alternative','Try a reversible prototype','How about a tiny experiment we can undo?'],
     ['来做个小实验吧。','嘿，我有个点子。','哎，今天就当是试运行吧。','对照常规做法和意想不到的方案','设计可撤回的小实验','要不先试一小步，不合适就换回来？']],
-  案内人:[
+  気配り上手:[
     ['May I suggest this?','Let me walk you through it.','Please take the time you need.','Check individual needs and access','Prepare a choice for the group','Would a short note for everyone help?'],
     ['请您参考。','我来为您介绍。','您辛苦了，按自己的节奏来就好。','了解每个人的需要和无障碍条件','准备可供选择的邀请文案','需要为大家准备一句温馨提示吗？']],
   探検家:[
@@ -181,7 +181,7 @@ export function localizedDecision(result,profile,task) {
       応援団長:[en?'First five minutes':'前五分钟',first],
       参謀:[[en?'Option':'候选',...plan.axes],row(item),...(other?[row(other)]:[])],
       発明家:[(en?'Try a small pilot of ':'先小范围试试')+first,...steps.slice(1)],
-      案内人:[other?(en?'Which would you prefer, '+name+' or '+other.name+'?':'您更喜欢'+name+'还是'+other.name+'？'):(en?'Would '+name+' suit you?':name+'适合您吗？')],
+      気配り上手:[other?(en?'Which would you prefer, '+name+' or '+other.name+'?':'您更喜欢'+name+'还是'+other.name+'？'):(en?'Would '+name+' suit you?':name+'适合您吗？')],
       探検家:[name+' — '+reason(item),...(other?[other.name+' — '+reason(other)]:[])],
       職人:steps.filter(s=>!item.optional?.includes(s)),
       語り部:[(en?'Picture the ending — ':'想象最后一幕：')+last,steps.join(' → ')]
@@ -204,21 +204,17 @@ export function localizedDecision(result,profile,task) {
 export function menu(lang,markdown,detail=false) {
   if(!detail){
     if(lang==='ja') return markdown.split('<!-- start -->')[1].split('<!-- /start -->')[0].trim().slice(7,-3).trim();
-    return lang==='en' ? `How would you like Muse to help?
+    return lang==='en' ? `How would you like to get started?
 
-Listener — Hear me out first
-Strategist — Compare my options
-Inventor — Suggest new ideas
+1  Take a quiz — compare five pairs of replies
+2  Pick a style — choose from eight ways to help
 
-Reply with a style, like “Strategist”.
-Say “List” for all eight or “Quiz” for help choosing.` : `你希望 Muse 怎么帮你？
+Reply 1 or 2.` : `想怎么开始？
 
-倾听者　先听我说
-军师　　帮我比较方案
-发明家　给我新点子
+1  测一测，回答五道题，选出喜欢的回复
+2  自己选，从八种帮助方式中挑一种
 
-回复一个名称就能开始，比如“军师”。
-想看全部八种性格就说“列表”，拿不准就说“测一测”。`;
+回复 1 或 2 即可。`;
   }
   if(lang==='ja') return markdown.split('<!-- menu -->')[1].split('<!-- /menu -->')[0].trim().slice(7,-3).trim();
   const en=lang==='en';
@@ -230,4 +226,88 @@ Say “List” for all eight or “Quiz” for help choosing.` : `你希望 Muse
     en?'Ask for a settings summary or say “Resume my settings”.':'可以索取设置摘要，或说“恢复设置”。',
     en?'Choose a nickname. With growth on, try “lock initiative” or “unlock all traits”.':'可为搭档取名。开启成长后可说“锁定主动性”或“解锁全部性格参数”。',
     en?'Try “4 to 5”, “quiz” or “preview”. Say “apply” or “cancel”.':'可以说“把第4项调到5”“测一测”或“试试看”。说“确定”或“取消”。'].join('\n');
+}
+
+// Stateless, replayable setup. Only the next question leaves the tool.
+const styleKeys=['聞き上手','応援団長','参謀','発明家','気配り上手','探検家','職人','語り部'];
+const presets=[[2,2,1,3,4],[5,3,5,3,5],[2,1,4,2,2],[4,5,4,5,4],[3,2,3,2,2],[4,3,4,5,3],[1,1,2,1,2],[3,3,2,4,4]];
+const setupAxes=['energy','humor','initiative','curiosity','distance'];
+const setupExamples={
+  ja:[
+    ['予定が決まったとき、どんなノリがいい？','じゃあ、明日は10時に集合だね。','よし、明日は10時集合！ 楽しみだね！'],
+    ['「また寝坊した」と言ったら？','大丈夫？ まず出発時間を確認しよう。','お布団、今日も強かったね。何時に出れば間に合う？'],
+    ['「旅行に行きたいな」と言ったら？','いいね。どんな旅がしたい？','いいね。行き先を3つ選んで、予算も比べようか？'],
+    ['休日の過ごし方を相談するなら？','いつものカフェでのんびりする？','行ったことのない駅で降りて、散歩してみる？'],
+    ['一日が終わったとき、どのくらい親しく話してほしい？','今日もお疲れさまでした。ゆっくり休んでくださいね。','今日もおつかれ！ あとはのんびりしよ。']
+  ],
+  en:[
+    ['When a plan is set, how upbeat should I sound?','See you at ten tomorrow.','Ten tomorrow! Can’t wait!'],
+    ['You overslept. How playful should I be?','Are you okay? Let’s check the time.','The blankets won again! When do you need to leave?'],
+    ['You want a trip. How much should I suggest?','What kind of trip sounds good?','Want three destinations with a budget comparison?'],
+    ['How adventurous should weekend ideas be?','Your usual café?','Explore a neighborhood you’ve never visited?'],
+    ['How familiar should I sound after a long day?','I hope you have a restful evening.','You made it! Time to kick back.']
+  ],
+  zh:[
+    ['约好时间时，你喜欢哪种语气？','那就明天十点见。','好耶！明天十点见，真期待！'],
+    ['你说“又睡过头了”，希望我怎么回？','还好吗？先看看几点要出门。','被窝今天又赢了！几点出门还来得及？'],
+    ['你说想旅行，希望我怎么接话？','想去哪里玩？','要不要我选三个地方，再比比预算？'],
+    ['周末想放松一下，你喜欢哪种建议？','去常去的咖啡馆坐坐？','找个没去过的小街区逛逛？'],
+    ['忙了一天，你喜欢多亲近的语气？','今天辛苦了，请好好休息。','辛苦啦！接下来咱们放松一下吧。']
+  ]
+};
+export function setupStep(lang,source,answers=[]){
+  if(!Array.isArray(answers)) throw Error('Expected answers');
+  const tr=(ja,en,zh)=>({ja,en,zh})[lang];
+  const help=tr(['まず話を聞く','元気づけて背中を押す','根拠を比べて整理する','ユニークな案を出す','みんなの事情に合う案を考える','知らないものを一緒に探す','手間を減らして短くまとめる','情景が浮かぶように伝える'],
+    ['Hear you out','Cheer you on','Compare evidence','Invent alternatives','Consider everyone’s needs','Explore new things','Simplify the work','Bring a scene to life'],
+    ['先听你说','为你打气','比较依据','提出新点子','照顾大家的需要','探索新事物','精简步骤','生动地讲述']);
+  const styles=styleKeys.map((key,i)=>help[i]+' · '+label(key,lang));
+  const scale=tr('1〜5で選んでね。1に近いほど上の例、5に近いほど下の例。3は中間だよ。','1 favors the first, 5 the second. 3 is in between.','1 偏向上面，5 偏向下面，3 居中。');
+  let pos=0;
+  const draft={settings:{},growth:false};
+  function ask(key,text,choices){
+    const raw=answers[pos++];
+    const value=typeof raw==='string' && /^[1-8]$/.test(raw.trim().normalize('NFKC')) ? Number(raw.trim().normalize('NFKC')) : raw;
+    if(!Number.isInteger(value)||value<1||value>choices.length)
+      throw {key,text,choices,invalid:value!==undefined};
+    return value;
+  }
+  try{
+    const route=ask('route',menu(lang,source),['1','2']);
+    const pick=()=>ask('style',tr('どんな手伝いがいい？','How can I help?','希望我怎么帮你？'),styles)-1;
+    let chosen=route===2?pick():null;
+    for(const [i,[title,left,right]] of setupExamples[lang].entries()){
+      const text=(i+1)+'/5　'+title+'\n\n1　'+left+'\n5　'+right+'\n\n'+scale;
+      if(answers[pos]==='default'){
+        draft.settings[setupAxes[i]]=[3,2,3,3,3][i];
+        pos++;
+      }else draft.settings[setupAxes[i]]=ask(setupAxes[i],text,['1','2','3','4','5']);
+    }
+    if(route===1){
+      const scores=presets.map(row=>row.reduce((sum,v,i)=>sum+(v-draft.settings[setupAxes[i]])**2,0));
+      chosen=scores.indexOf(Math.min(...scores));
+      const accept=ask('match',tr('こんな手伝い方はどう？','Does this sound right?','这种方式合适吗？')+'\n'+styles[chosen],tr(['これで進む','ほかの候補を見る'],['Continue','See other styles'],['继续','看看其他类型']));
+      if(accept===2) chosen=pick();
+    }
+    draft.persona=label(styleKeys[chosen],lang);
+    const auto=tr('おまかせ','Automatic','自动');
+    const tones=tr([auto,'敬語','タメ口','関西弁'],[auto,'Formal','Casual','Conversational'],[auto,'正式','随意','口语']);
+    const tone=tones[ask('tone',tr('話し方はどうする？','Which speaking style?','喜欢哪种语气？'),tones)-1];
+    if(tone!==auto) draft.settings.tone=tone;
+    const pronouns=tr([auto,'私','僕','俺','うち'],[auto,'I','We'],[auto,'我','咱们']);
+    const pronoun=pronouns[ask('firstPerson',tr('Museは自分のことを何て言う？','How should Muse refer to itself?','Muse 怎么自称？'),pronouns)-1];
+    if(pronoun!==auto) draft.settings.firstPerson=pronoun;
+    const address=ask('address',tr('あなたをどう呼ぶ？','How should I address you?','怎么称呼你？'),tr(['呼び名なし','呼び名を入力'],['No name','Enter a nickname'],['不用称呼','输入昵称']));
+    if(address===2){
+      const name=answers[pos++];
+      if(typeof name!=='string'||!name.trim()||name.length>64||/[\x00-\x1f]/.test(name))
+        return {key:'nickname',text:tr('呼んでほしい名前だけ教えてね。','Enter your preferred nickname.','请输入昵称。'),choices:[],invalid:name!==undefined};
+      draft.settings.address=name.trim();
+    }
+    draft.growth=ask('growth',tr('この会話で、反応に合わせて提案や口調を変えていく？ 会話の外には保存しないよ。','Adapt to feedback in this chat only?','在本次对话中根据反馈调整建议和语气吗？'),tr(['成長オフ','成長オン'],['Keep as is','Enable growth'],['保持不变','开启成长']))===2;
+    const titles=tr(['元気さ','冗談','提案','冒険','親しさ'],['Energy','Humor','Initiative','Curiosity','Familiarity'],['活力','幽默','主动性','好奇心','亲近度']);
+    const summary=[styles[chosen],setupAxes.map((k,i)=>titles[i]+' '+draft.settings[k]).join(' · '),tr('話し方 ','Tone ','语气 ')+tone+' · '+tr('一人称 ','Pronoun ','自称 ')+pronoun+' · '+tr('呼び名 ','Address ','称呼 ')+(draft.settings.address??tr('なし','None','无')),draft.growth?tr('成長オン','Growth on','成长开启'):tr('成長オフ','Growth off','成长关闭')].join('\n');
+    const ok=ask('review',summary+'\n\n'+tr('この設定で始める？','Use these settings?','使用这些设置吗？'),tr(['決定','キャンセル'],['Apply','Cancel'],['确定','取消']));
+    return ok===1?{key:'done',text:summary,choices:[],config:draft}:{key:'cancelled',text:tr('設定は変えていないよ。','Nothing changed.','设置未更改。'),choices:[]};
+  }catch(step){if(!step.key)throw step;return step;}
 }

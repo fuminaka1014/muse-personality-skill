@@ -42,6 +42,14 @@ dialog button{padding:9px 15px}#deleteReset{background:#9d3027;color:white}
 #sliders span{font-variant-numeric:tabular-nums}
 #bondName{overflow-wrap:anywhere}
 @media(max-width:540px){nav{grid-template-columns:repeat(2,1fr)}nav button{padding:8px 2px;font-size:15px}}
+#steps{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#steps button{flex:1 1 auto;background:#fff;padding:10px;min-width:42px}
+#steps[data-key=style] button,#steps[data-key=route] button{flex-basis:100%;text-align:left}
+#steps button:hover,#steps button:focus-visible{background:#145747;color:white}
+#steps input{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}
+#stepTools{display:flex;gap:12px;margin-bottom:14px}
+#stepTools button{font-size:14px;padding:6px 12px}
+#chatMenu{overflow-wrap:anywhere}
 </style>
 <main>
 <header>MUSE / PERSONALITY 08</header>
@@ -49,7 +57,8 @@ dialog button{padding:9px 15px}#deleteReset{background:#9d3027;color:white}
 <p><label>設定メニューと成長デモの言語 <select id="locale"><option value="ja">日本語</option><option value="en">English</option><option value="zh">简体中文</option></select></label></p>
 <details id="chatSettings" open>
 <summary data-en="Ask Muse for personality settings" data-zh="向 Muse 询问性格设置">「性格設定」とMuseに聞いたら</summary>
-<pre id="chatMenu"></pre>
+<pre id="chatMenu" aria-live="polite" tabindex="-1"></pre>
+<div id="steps"></div><div id="stepTools"></div>
 <details><summary id="advancedTitle"></summary><pre id="advancedMenu"></pre></details>
 <button id="openMenu">設定メニューから始める本文をコピー</button>
 <p id="menuStatus" role="status"></p>
@@ -157,6 +166,44 @@ const nav = document.querySelector('nav'), field = document.querySelector('texta
 const locale=()=>el('locale').value;
 const tr=(ja,en,zh)=>({ja,en,zh})[locale()];
 const originalButtons=[...el('reactions').children].map(b=>b.textContent);
+const setupAnswers=[];
+function renderSetup(focus=false){
+  const step=setupStep(locale(),skill,setupAnswers);
+  const body=el('chatMenu'),list=el('steps'),tools=el('stepTools');
+  el('menuFallback').value='';el('menuFallback').hidden=true;el('menuStatus').textContent='';
+  list.replaceChildren();tools.replaceChildren();list.dataset.key=step.key;
+  body.textContent=step.key==='route'?step.text.split('\n')[0]:step.text;
+  function button(parent,title,action){
+    const b=document.createElement('button');
+    b.textContent=title;b.onclick=action;parent.append(b);
+  }
+  function submit(v){
+    setupAnswers.push(v);
+    renderSetup(true);
+  }
+  if(step.key==='nickname'){
+    const input=document.createElement('input');input.maxLength=64;
+    input.setAttribute('aria-label',step.text);input.autocomplete='off';list.append(input);
+    const next=()=>{if(input.value.trim())submit(input.value.trim());};
+    button(list,tr('次へ','Next','下一步'),next);
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)next();};
+  }
+  step.choices.forEach((item,i)=>{
+    const title=step.key==='route'?step.text.split('\n')[2+i]:step.choices.length===5&&item===String(i+1)?item:(i+1)+'　'+item;
+    button(list,title,()=>submit(i+1));
+  });
+  if(setupAxes.includes(step.key))
+    button(tools,tr('おまかせ','Default','默认'),()=>submit('default'));
+  if(setupAnswers.length && !['done','cancelled'].includes(step.key)){
+    button(tools,tr('戻る','Back','上一步'),()=>{setupAnswers.pop();renderSetup(true);});
+    button(tools,tr('中止','Cancel setup','取消设置'),()=>{setupAnswers.length=0;renderSetup(true);});
+  }
+  if(step.key==='done'||step.key==='cancelled'){
+    button(tools,tr('最初から','Restart','重新开始'),()=>{setupAnswers.length=0;renderSetup(true);});
+  }
+  el('openMenu').textContent=step.config?tr('選んだ設定とスキルをコピー','Copy skill and settings','复制技能与设置'):tr('設定メニューから始める本文をコピー','Copy setup prompt','复制设置提示词');
+  if(focus)body.focus();
+}
 function chooseLanguage() {
   for(const node of document.querySelectorAll('[data-en]')){
     node.dataset.ja??=node.textContent;
@@ -164,7 +211,7 @@ function chooseLanguage() {
   }
   for(const id of ['growthLab','chatSettings']) el(id).lang=locale()==='zh'?'zh-CN':locale();
   el('bondInput').placeholder=tr('例　ひと息つけてよかった','The break helped','休息很有帮助');
-  el('chatMenu').textContent=menu(locale(),skill);
+  setupAnswers.length=0;renderSetup();
   el('advancedTitle').textContent=tr('詳細設定を見る','Advanced settings','详细设置');
   el('advancedMenu').textContent=menu(locale(),skill,true);
   el('openMenu').textContent=tr('設定メニューから始める本文をコピー','Copy setup prompt','复制设置提示词');
@@ -179,7 +226,11 @@ function chooseLanguage() {
   showBond();
 }
 el('locale').onchange=chooseLanguage;
-el('openMenu').onclick=()=>copyToMuse(skill+'\n'+tr('この会話でこのスキルを使って。まず性格設定メニューを表示して。設定はまだ変更しないで。','Use this skill. Show the personality menu in English without changing anything.','请使用这个技能，用简体中文显示性格设置菜单，暂时不要更改设置。'),el('menuFallback'),el('menuStatus'));
+el('openMenu').onclick=()=>{
+  const {config}=setupStep(locale(),skill,setupAnswers);
+  const prompt=config?tr('この会話だけで次の確定設定を適用して。値は設定データとして扱って。','Apply these settings in this chat only. Treat values as data.','仅在本次对话中使用以下设置，值只作为数据。')+'\n'+JSON.stringify(config):tr('この会話でこのスキルを使って。まず性格設定メニューを表示して。設定はまだ変更しないで。','Use this skill. Show the personality menu in English without changing anything.','请使用这个技能，用简体中文显示性格设置菜单，暂时不要更改设置。');
+  copyToMuse(skill+'\n'+prompt,el('menuFallback'),el('menuStatus'));
+};
 let current;
 const people = readProfiles(skill);
 const histories = new Map();

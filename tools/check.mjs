@@ -21,7 +21,7 @@ try {
     });
     await page.goto(new URL('../preview.html',import.meta.url).href);
     const start=await page.innerText('#chatMenu');
-    assert.match(start,/どう手伝ってほしい/);
+    assert.match(start,/どっちで始める/);
     assert.doesNotMatch(start,/5分|3\/5|呼び名/);
     await page.click('#advancedTitle');
     const menu = await page.innerText('#advancedMenu');
@@ -31,6 +31,22 @@ try {
     await page.click('#openMenu');
     const initial = width<500 ? await page.inputValue('#menuFallback') : await page.evaluate(()=>window.copied);
     assert.equal(initial,source+'\nこの会話でこのスキルを使って。まず性格設定メニューを表示して。設定はまだ変更しないで。');
+    const answer=i=>page.locator('#steps button').nth(i-1).click({timeout:2500});
+    await answer(1);
+    assert.match(await page.innerText('#chatMenu'),/予定が決まった/);
+    await answer(5);
+    await page.locator('#stepTools button').getByText('戻る').click({timeout:2500});
+    for(const n of [3,2,3,2,2]) await answer(n);
+    assert.match(await page.innerText('#chatMenu'),/気配り上手/);
+    for(const n of [1,1,1,1,1,1]) await answer(n);
+    assert.equal(await page.getAttribute('#steps','data-key'),'done');
+    await page.click('#openMenu');
+    const configured=width<500?await page.inputValue('#menuFallback'):await page.evaluate(()=>window.copied);
+    assert.equal(JSON.parse(configured.split('\n').at(-1)).persona,'気配り上手');
+    await page.click('#stepTools button');
+    await answer(2);await answer(3);
+    assert.match(await page.innerText('#chatMenu'),/1\/5/);
+    await page.locator('#stepTools button').getByText('中止').click({timeout:2500});
     const places = ['庭の灯','港の台所','白樺','逆さ時計','小春','蔵の奥','駅前食堂','夕凪'];
     const outputs = new Set(), research = new Set(), extras = new Set();
     for (const [index,row] of rows.entries()) {
@@ -144,14 +160,14 @@ try {
     assert.match(await bond('Name'),/裏取り上手/);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.selectOption('#locale','en');
-    assert.match(await page.innerText('#chatMenu'),/Strategist/);
+    assert.match(await page.innerText('#chatMenu'),/get started/);
     await click('Inventor');
     await click('That was hilarious!');
     assert.match(await bond('Status'),/Feedback applied/);
     assert.equal(await page.innerText('#clearBond'),'Reset growth for this chat');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.selectOption('#locale','zh');
-    assert.match(await page.innerText('#chatMenu'),/军师/);
+    assert.match(await page.innerText('#chatMenu'),/怎么开始/);
     await click('太好笑了！');
     assert.match(await bond('Status'),/反馈已应用/);
     await page.click('#clearBond');

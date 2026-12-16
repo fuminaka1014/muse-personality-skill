@@ -1,4 +1,4 @@
-import {storageKey,stable,normalizeRequest,translatedView,translatedPlan,localizedDecision,menu,label,lines} from './language.mjs';
+import {setupStep,storageKey,stable,normalizeRequest,translatedView,translatedPlan,localizedDecision,menu,label,lines} from './language.mjs';
 import {readFile, mkdir, writeFile, rename, unlink, chmod} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -99,6 +99,7 @@ async function main(q) {
   const profiles = readProfiles(source);
   const lang=q.lang;
   const local=lang!=='ja';
+  if(q.op==='setup') return setupStep(lang,source,q.answers);
   if (q.op==='menu') return {text:menu(lang,source,q.detail===true)};
   if (q.op==='profiles' && local) return profiles.map(p=>{
     const [style,rhythm,,research,work,extra]=lines(p,lang);
@@ -124,6 +125,7 @@ async function main(q) {
     if(!['resume','respond','grow','plan','collect','decide','customize'].includes(q.op))
       throw Error('復元対象外の操作です');
     const record=await load(path,null);
+    if(record) record.persona=stable(record.persona);
     if(!record) return {status:'missing'};
     if(record.version!==1 || typeof record.growth!=='boolean' || !profiles.some(p=>p.name===record.persona))
       throw Error('Invalid checkpoint');

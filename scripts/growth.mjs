@@ -1,4 +1,4 @@
-import {translatedIntro} from './language.mjs';
+import {stable,translatedIntro} from './language.mjs';
 // Small, serializable relationship state. Raw messages never enter this object.
 const paths = {
   explore: ['発見','寄り道好き','別の角度からも見てみよう。','もう一つ、意外な手があるかも。'],
@@ -11,7 +11,7 @@ const familiarLines = {
   応援団長:['いいね、いこう！','よし、一緒にやろう！','今日もいいコンビでいこう！'],
   参謀:['順に見ていきましょう。','一緒に整理しましょう。','今日も二人で、要点からいきましょう。'],
   発明家:['じゃ、試してみよう。','さて、作戦会議だね。','相棒、今日の実験を始めようか。'],
-  案内人:['ご一緒しましょう。','今日もご一緒できてうれしいです。','では、いつものようにご一緒に。'],
+  気配り上手:['ご一緒しましょう。','今日もご一緒できてうれしいです。','では、いつものようにご一緒に。'],
   探検家:['ねえ、聞いて。','一緒に見てみようよ。','今日も二人で、謎をひとつ解こう。'],
   職人:['よし。','一緒にやろう。','いつもの調子でいこう。'],
   語り部:['では、始めよう。','今日も同じ時間を少し。','二人の番組、今日も始めよう。']
@@ -22,7 +22,7 @@ const dayMs=86400000;
 const milestones=[[7,2],[30,5],[90,9],[180,15]];
 const styleDefaults={
   聞き上手:[-.35,-.35,'gentle'],応援団長:[.3,.45,'simple'],参謀:[-.35,.15,'steady'],
-  発明家:[.45,.3,'explore'],案内人:[-.2,.1,'gentle'],探検家:[.15,.35,'explore'],
+  発明家:[.45,.3,'explore'],気配り上手:[-.2,.1,'gentle'],探検家:[.15,.35,'explore'],
   職人:[-.4,-.25,'simple'],語り部:[.1,-.1,'gentle']
 };
 
@@ -30,7 +30,7 @@ const styleDefaults={
 function baseline(name,seed) {
   const [wit,initiative,favorite]=styleDefaults[name] ?? [0,0,null];
   let n=2166136261;
-  for(const c of name+'|'+seed) n=Math.imul(n^c.charCodeAt(0),16777619);
+  for(const c of (name==='気配り上手'?'案内人':name)+'|'+seed) n=Math.imul(n^c.charCodeAt(0),16777619);
   return Object.fromEntries(dimensions.map(k=>{
     n=(Math.imul(n,1664525)+1013904223)>>>0;
     const center=k==='wit'?wit:k==='initiative'?initiative:k===favorite ? .52 : .23;
@@ -48,6 +48,7 @@ export function currentBond(value,name='',seed='') {
   if(value?.version===2 && value.style) {
     const clean=newBond(value.style);
     for(const key of Object.keys(clean)) if(Object.hasOwn(value,key)) clean[key]=value[key];
+    clean.style=stable(clean.style);
     return clean;
   }
   const clean=newBond(name,seed);
