@@ -1,5 +1,7 @@
 # Muse Personality Skill
 
+**[v0.1.0 · 初期開発版](https://github.com/fuminaka1014/muse-personality-skill/releases/tag/v0.1.0)**　Muse実機での動作は検証前です。
+
 **いつもの声で、今日は誰と話そう。**
 MetaのパーソナルAI「Muse」向けに作った、非公式の日本語会話スキルです。8人から相棒を選んで、返事の切り口、語尾、冗談の量、呼び方を調整できます。
 
@@ -18,7 +20,7 @@ MetaのパーソナルAI「Muse」向けに作った、非公式の日本語会�
 
 ## 使い方
 
-1. [プレビューをダウンロード](https://github.com/fuminaka1014/muse-personality-skill/releases/latest/download/preview.html)してブラウザで開きます。オフラインでも動きます。
+1. [プレビューをダウンロード](https://github.com/fuminaka1014/muse-personality-skill/releases/download/v0.1.0/preview.html)してブラウザで開きます。オフラインでも動きます。
 2. 相棒を選び、テキストと読み上げ原稿を見比べます。冗談の量を選んで「スキルと設定をコピー」を押します。
 3. Museのチャットに全文を貼って送信します。以後は会話の中で好みを伝えてください。
 
