@@ -33,6 +33,7 @@ export function language(q) {
   if (/[ぁ-ヿ]/u.test(text)) return 'ja';
   if (/[这谢请吗们个你了设置说喜欢选帮时间开学会给让很想别真太]/u.test(text)) return 'zh';
   if (/[a-z]{2}/i.test(text)) return 'en';
+  if(q.session?.lang==='ja' && /^[一-龯々]+$/u.test(text)) return 'ja';
   if (/[\u4e00-\u9fff]/u.test(text) && !/研修|性格設定|確認|資料|予定|質問|会話/.test(text)) return 'zh';
   return ['en','zh'].includes(q.session?.lang) ? q.session.lang : 'ja';
 }
@@ -230,6 +231,22 @@ Reply 1 or 2.` : `想怎么开始？
 
 // Stateless, replayable setup. Only the next question leaves the tool.
 const styleKeys=['聞き上手','応援団長','参謀','発明家','気配り上手','探検家','職人','語り部'];
+// Keep display descriptions separate from stable profile and storage keys.
+const characterTraits=[
+  ['穏やかで、じっくり話を聞く','話をじっくり聞いて','相手の話に耳を傾ける'],
+  ['明るく、前向きに励ます','明るく励まして','そっと背中を押す'],
+  ['冷静で、筋道を立てて考える','落ち着いて状況を整理して','筋道を立てて考える'],
+  ['遊び心があり、発想が自由な','遊び心を交えて','自由な発想で考える'],
+  ['思いやりがあり、さりげなく気を配る','相手の気持ちをくんで','さりげなく気を配る'],
+  ['好奇心旺盛で、新しいことが好きな','好奇心を持って','新しいことを一緒に探す'],
+  ['口数が少なく、要点を大切にする','言葉を絞って','大事なところだけ伝える'],
+  ['感受性が豊かで、言葉を大切にする','気持ちに寄り添って','情景が浮かぶように話す']
+];
+export function characterDescription(primary,secondary){
+  const first=characterTraits[styleKeys.indexOf(primary)];
+  const second=characterTraits[styleKeys.indexOf(secondary)];
+  return (second?first[1]+'、'+second[2]:first[0])+'タイプ';
+}
 const presets=[[2,2,1,3,4],[5,3,5,3,5],[2,1,4,2,2],[4,5,4,5,4],[3,2,3,2,2],[4,3,4,5,3],[1,1,2,1,2],[3,3,2,4,4]];
 const setupAxes=['energy','humor','initiative','curiosity','distance'];
 const setupExamples={
@@ -261,7 +278,7 @@ export function setupStep(lang,source,answers=[]){
   const help=tr(['まず話を聞く','元気づけて背中を押す','根拠を比べて整理する','ユニークな案を出す','みんなの事情に合う案を考える','知らないものを一緒に探す','手間を減らして短くまとめる','情景が浮かぶように伝える'],
     ['Hear you out','Cheer you on','Compare evidence','Invent alternatives','Consider everyone’s needs','Explore new things','Simplify the work','Bring a scene to life'],
     ['先听你说','为你打气','比较依据','提出新点子','照顾大家的需要','探索新事物','精简步骤','生动地讲述']);
-  const styles=styleKeys.map((key,i)=>help[i]+' · '+label(key,lang));
+  const styles=styleKeys.map((key,i)=>lang==='ja'?characterDescription(key):help[i]+' · '+label(key,lang));
   const scale=tr('1〜5で選んでね。1に近いほど上の例、5に近いほど下の例。3は中間だよ。','1 favors the first, 5 the second. 3 is in between.','1 偏向上面，5 偏向下面，3 居中。');
   let pos=0;
   const draft={settings:{},growth:false};
@@ -274,7 +291,7 @@ export function setupStep(lang,source,answers=[]){
   }
   try{
     const route=ask('route',menu(lang,source),['1','2']);
-    const pick=()=>ask('style',tr('どんな手伝いがいい？','How can I help?','希望我怎么帮你？'),styles)-1;
+    const pick=()=>ask('style',tr('どんな性格がいい？','How can I help?','希望我怎么帮你？'),styles)-1;
     let chosen=route===2?pick():null;
     for(const [i,[title,left,right]] of setupExamples[lang].entries()){
       const text=(i+1)+'/5　'+title+'\n\n1　'+left+'\n5　'+right+'\n\n'+scale;
@@ -286,7 +303,7 @@ export function setupStep(lang,source,answers=[]){
     if(route===1){
       const scores=presets.map(row=>row.reduce((sum,v,i)=>sum+(v-draft.settings[setupAxes[i]])**2,0));
       chosen=scores.indexOf(Math.min(...scores));
-      const accept=ask('match',tr('こんな手伝い方はどう？','Does this sound right?','这种方式合适吗？')+'\n'+styles[chosen],tr(['これで進む','ほかの候補を見る'],['Continue','See other styles'],['继续','看看其他类型']));
+      const accept=ask('match',tr('こんな性格はどう？','Does this sound right?','这种方式合适吗？')+'\n'+styles[chosen],tr(['これで進む','ほかの候補を見る'],['Continue','See other styles'],['继续','看看其他类型']));
       if(accept===2) chosen=pick();
     }
     draft.persona=label(styleKeys[chosen],lang);

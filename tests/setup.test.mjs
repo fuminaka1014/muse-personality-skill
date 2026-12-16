@@ -17,7 +17,7 @@ test('診断の5問を一問ずつ表示、8つの候補に到達し決定する
       a.push(Number(n));
     }
     assert.equal(ask(a).key,'match');
-    assert(ask(a).text.includes(profiles[i]));
+    assert(ask(a).text.includes(ask([2]).choices[i]));
     a.push(1,1,1,1,1);
     assert.equal(ask(a).key,'review');
     assert.equal(ask([...a,2]).config,undefined);

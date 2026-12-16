@@ -1,4 +1,4 @@
-import {setupStep,storageKey,stable,normalizeRequest,translatedView,translatedPlan,localizedDecision,menu,label,lines} from './language.mjs';
+import {characterDescription,setupStep,storageKey,stable,normalizeRequest,translatedView,translatedPlan,localizedDecision,menu,label,lines} from './language.mjs';
 import {readFile, mkdir, writeFile, rename, unlink, chmod} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
@@ -83,13 +83,31 @@ function settingsOnly(settings={}) {
   return result;
 }
 
+// Keep ordered pairs distinct. Each side accepts the same aliases as a solo style.
+function personaKey(name){
+  if(typeof name!=='string') return name;
+  const parts=name.trim().split(/[+＋]/);
+  if(parts.length!==2) return stable(name);
+  parts[1]=parts[1].replace(/(?:ミックス|\s+mix|混合)$/i,'');
+  return parts.map(stable).join('＋');
+}
+function resolveStyle(profiles,name){
+  if(typeof name!=='string') return null;
+  const keys=name.split('＋');
+  const primary=profiles.find(p=>p.name===keys[0]);
+  if(keys.length===1) return primary;
+  const secondary=profiles.find(p=>p.name===keys[1]);
+  if(keys.length!==2 || !primary || !secondary || primary===secondary) return null;
+  return {...primary,second:secondary.first,secondary};
+}
+
 // Accept setup.config, its spread form, or just the previous session. Never
 // let configuration data supply an operation, a storage identity or consent.
 const conversationOps=['context','respond','grow','plan','collect','decide','customize'];
 function confirmedConfig(value){
   if(!value || typeof value.persona!=='string' || typeof value.growth!=='boolean')
     throw Error('確定した設定が必要です');
-  return {persona:stable(value.persona),growth:value.growth,settings:settingsOnly(value.settings)};
+  return {persona:personaKey(value.persona),growth:value.growth,settings:settingsOnly(value.settings)};
 }
 async function main(q) {
   let config;
@@ -97,14 +115,15 @@ async function main(q) {
     const supplied=q.config ?? (q.settings && q.persona ? q : null);
     const carried=q.session?.config;
     if(supplied) config=confirmedConfig(supplied);
-    else if(carried && (!q.persona || stable(q.persona)===stable(carried.persona)))
+    else if(carried && (!q.persona || personaKey(q.persona)===personaKey(carried.persona)))
       config=confirmedConfig(carried);
     if(config){
-      if(q.persona && stable(q.persona)!==config.persona) throw Error('設定と相棒が一致しません');
+      if(q.persona && personaKey(q.persona)!==config.persona) throw Error('設定と相棒が一致しません');
       q={...config.settings,growth:config.growth,persona:config.persona,...q};
     }else if(!q.persona && q.session?.persona) q.persona=q.session.persona;
   }
   q=normalizeRequest(q);
+  q.persona=personaKey(q.persona);
   // Context supplied by a host may be useful for answering, never for learning
   // or approving a change. A preview must not even create a reset ticket.
   if(q.preview || q.summary || q.quoted || q.thirdParty) {
@@ -121,7 +140,7 @@ async function main(q) {
   const local=lang!=='ja';
   if(q.op==='setup'){
     const step=setupStep(lang,source,q.answers);
-    if(step.key==='done') step.session={persona:stable(step.config.persona),config:step.config,lang};
+    if(step.key==='done') step.session={persona:personaKey(step.config.persona),config:step.config,lang};
     return step;
   }
   if (q.op==='menu') return {text:menu(lang,source,q.detail===true)};
@@ -140,7 +159,7 @@ async function main(q) {
     const path=join(stateDir,'settings-'+hash([q.owner,q.scope])+'.json');
     if(q.op==='forgetCheckpoint') return requestReset(q,path,'settings');
     if(q.op==='checkpoint'){
-      if(q.preview || !profiles.some(p=>p.name===q.persona) || typeof q.growth!=='boolean')
+      if(q.preview || !resolveStyle(profiles,q.persona) || typeof q.growth!=='boolean')
         throw Error('確定した性格と成長のオン・オフが必要です');
       const record={version:1,persona:q.persona,growth:q.growth,settings:settingsOnly(q.settings)};
       await save(path,record);
@@ -149,9 +168,9 @@ async function main(q) {
     if(q.op!=='resume' && !conversationOps.includes(q.op))
       throw Error('復元対象外の操作です');
     const record=await load(path,null);
-    if(record) record.persona=stable(record.persona);
+    if(record) record.persona=personaKey(record.persona);
     if(!record) return {status:'missing'};
-    if(record.version!==1 || typeof record.growth!=='boolean' || !profiles.some(p=>p.name===record.persona))
+    if(record.version!==1 || typeof record.growth!=='boolean' || !resolveStyle(profiles,record.persona))
       throw Error('Invalid checkpoint');
     const settings=settingsOnly(record.settings);
     if(q.op==='resume'){
@@ -177,16 +196,20 @@ async function main(q) {
     await save(file,next);
     return visiblePref(next);
   }
-  const base = profiles.find(p=>p.name===q.persona);
+  const base = resolveStyle(profiles,q.persona);
   if (!base) throw Error('persona に登録済みの相棒を指定してください');
-  const bondFile = saved ? join(stateDir,'bond-'+hash([q.owner,storageKey(base.name)])+'.json') : null;
+  const pair=q.persona.split('＋');
+  const display=pair.map(k=>label(k,lang)).join(lang==='en'?' + ':'＋');
+  const description=local?display:characterDescription(...pair);
+  const identity=pair.map(storageKey).join('＋');
+  const bondFile = saved ? join(stateDir,'bond-'+hash([q.owner,identity])+'.json') : null;
   if (q.op==='forgetGrowth') {
     if (!bondFile || q.consent!==true) throw Error('削除対象と本人の指定が必要です');
-    return requestReset(q,bondFile,label(base.name,lang));
+    return requestReset(q,bondFile,display);
   }
   const persistent = bondFile && q.consent===true;
   const enabled = q.growth===true;
-  const seed=persistent ? hash([q.owner,storageKey(base.name)]) : randomUUID();
+  const seed=persistent ? hash([q.owner,identity]) : randomUUID();
   if (q.op==='showGrowth') {
     if (!persistent) throw Error('本人の指定が必要です');
     const savedBond=currentBond(await load(bondFile,null),base.name,seed);
@@ -194,7 +217,7 @@ async function main(q) {
   }
   if(q.op==='customize' && (!enabled || q.preview)) throw Error('成長オンで設定してください');
   const stored = !enabled ? null : persistent ? await load(bondFile,null) :
-    stable(q.session?.persona)===base.name ? q.session.bond : null;
+    personaKey(q.session?.persona)===q.persona ? q.session.bond : null;
   const prior = enabled ? currentBond(stored,base.name,seed) : null;
   const next = q.op==='context' ? prior : q.op==='customize' ? customize(prior,q) :
     enabled && (q.userText || q.signal) ? grow(base,prior,q) : prior;
@@ -209,12 +232,16 @@ async function main(q) {
       const settings={};
       for(const key of ['energy','humor','initiative','curiosity','distance','tone','firstPerson','address'])
         if(q[key]!==undefined) settings[key]=q[key];
-      result={persona:label(base.name,lang),style,rhythm,settings:settingsOnly(settings),growthEnabled:enabled,
+      result={persona:display,description,style,rhythm,
+        ...(base.secondary?{secondary:{name:label(base.secondary.name,lang),
+          cue:local?lines(base.secondary,lang)[3]:base.secondary.style,
+          axis:label(base.secondary.first,lang)}}:{}),
+        settings:settingsOnly(settings),growthEnabled:enabled,
         ...(enabled?{boundaries:{stopJokes:prior.muted,distance:prior.distant}}:{})};
       break;
     }
     case 'resume':
-      result={status:'restored',persona:label(base.name,lang),settings:q.settings,growthEnabled:enabled,
+      result={status:'restored',persona:display,description,settings:q.settings,growthEnabled:enabled,
         ...(file ? {preference:visiblePref(effective)} : {}),
         ...(enabled ? {boundaries:{stopJokes:prior.muted,distance:prior.distant}} : {})};
       break;
@@ -236,11 +263,11 @@ async function main(q) {
   if (enabled) {
     if (persistent && next!==prior) await save(bondFile,next);
     result.growth=local ? translatedView(growthView(next),base,next,lang) : growthView(next);
-    if (!persistent) result.session={persona:base.name,bond:next,lang};
+    if (!persistent) result.session={persona:q.persona,bond:next,lang};
   }
   if(config && !persistent){
-    result.session={...result.session,persona:base.name,lang,config};
-    if(!enabled && q.session?.bond && stable(q.session.persona)===base.name)
+    result.session={...result.session,persona:q.persona,lang,config};
+    if(!enabled && q.session?.bond && personaKey(q.session.persona)===q.persona)
       result.session.bond=currentBond(q.session.bond,base.name,seed);
   }
   return result;

@@ -37,7 +37,7 @@ try {
     await answer(5);
     await page.locator('#stepTools button').getByText('戻る').click({timeout:2500});
     for(const n of [3,2,3,2,2]) await answer(n);
-    assert.match(await page.innerText('#chatMenu'),/気配り上手/);
+    assert.match(await page.innerText('#chatMenu'),/さりげなく気を配る/);
     for(const n of [1,1,1,1,1,1]) await answer(n);
     assert.equal(await page.getAttribute('#steps','data-key'),'done');
     await page.click('#openMenu');

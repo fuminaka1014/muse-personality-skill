@@ -111,3 +111,30 @@ test('要約・引用・お試しから性格変更、学習、削除を行わ�
     assert.deepEqual(call({op:'resume'}),initial);
   }
 });
+
+test('旧名を含むミックスを会話、選定、保存、復元で維持し、単独の記録から分ける',t=>{
+  const {call}=fixture(t);
+  const persona='聞き上手＋案内人ミックス';
+  const config={persona,growth:true,settings:{energy:3,humor:2,initiative:3,curiosity:3,distance:3}};
+  const context=call({op:'context',config,consent:false});
+  assert.equal(context.persona,'聞き上手＋気配り上手');
+  assert.equal(context.description,'話をじっくり聞いて、さりげなく気を配るタイプ');
+  assert.equal(context.secondary.axis,'配慮');
+  assert.equal(context.style,call({op:'context',persona:'聞き上手'}).style);
+  const plan=call({op:'plan',session:context.session,goal:'家族旅行',consent:false});
+  assert.deepEqual(plan.axes,['快適さ','配慮']);
+  assert.equal(plan.session.persona,context.persona);
+  const say=call({op:'respond',session:plan.session,message:'短くしたよ。',consent:false});
+  assert.match(say.text,/短くしたよ/);
+  call({op:'checkpoint',...config});
+  call({op:'customize',useCheckpoint:true,name:'テスト',lock:['wit']});
+  const restored=call({op:'resume',lang:'en'});
+  assert.equal(restored.persona,'Listener + Guide');
+  assert.equal(restored.growth.name,'テスト');
+  assert.equal(call({op:'showGrowth',persona:restored.persona}).name,'テスト');
+  assert.equal(call({op:'showGrowth',persona:'倾听者＋向导混合'}).name,'テスト');
+  for(const other of ['聞き上手','案内人','案内人＋聞き上手'])
+    assert.equal(call({op:'showGrowth',persona:other}).name,'');
+  for(const other of ['聞き上手＋未知','聞き上手＋聞き上手','聞き上手＋職人＋参謀'])
+    call({op:'context',persona:other},true);
+});
