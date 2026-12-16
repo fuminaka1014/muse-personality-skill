@@ -22,7 +22,7 @@ h3{margin:1.5rem 0 .5rem}summary{cursor:pointer;color:#145747}
 #remember{background:#145747;color:white}#forget,#remember{margin:4px 0;padding:8px 10px}
 #chatSettings{padding:15px;background:white;border:1px solid #e4e0d6;border-radius:16px}
 #chatSettings summary{font-weight:600}
-#chatMenu{white-space:pre-wrap;font:clamp(12px,3.3vw,16px)/1.9 system-ui,sans-serif}
+#chatMenu,#advancedMenu{white-space:pre-wrap;font:clamp(12px,3.3vw,16px)/1.9 system-ui,sans-serif}
 #openMenu{background:#145747;color:white;width:100%;font-size:15px}
 #menuStatus{margin:5px 0;font-size:14px}
 #paths,#reactions,#bondForm div{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
@@ -50,6 +50,7 @@ dialog button{padding:9px 15px}#deleteReset{background:#9d3027;color:white}
 <details id="chatSettings" open>
 <summary data-en="Ask Muse for personality settings" data-zh="向 Muse 询问性格设置">「性格設定」とMuseに聞いたら</summary>
 <pre id="chatMenu"></pre>
+<details><summary id="advancedTitle"></summary><pre id="advancedMenu"></pre></details>
 <button id="openMenu">設定メニューから始める本文をコピー</button>
 <p id="menuStatus" role="status"></p>
 <textarea hidden readonly id="menuFallback" aria-label="設定メニュー用の本文"></textarea>
@@ -164,6 +165,8 @@ function chooseLanguage() {
   for(const id of ['growthLab','chatSettings']) el(id).lang=locale()==='zh'?'zh-CN':locale();
   el('bondInput').placeholder=tr('例　ひと息つけてよかった','The break helped','休息很有帮助');
   el('chatMenu').textContent=menu(locale(),skill);
+  el('advancedTitle').textContent=tr('詳細設定を見る','Advanced settings','详细设置');
+  el('advancedMenu').textContent=menu(locale(),skill,true);
   el('openMenu').textContent=tr('設定メニューから始める本文をコピー','Copy setup prompt','复制设置提示词');
   el('menuFallback').hidden=true;
   el('menuStatus').textContent='';

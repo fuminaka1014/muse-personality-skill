@@ -18,7 +18,10 @@ test('言語の自動選択、明示指定、メニューと8人の声・励ま�
   for(const lang of ['en','zh']){
     const people=call({op:'profiles',lang});
     assert.equal(people.length,8);
-    const menu=call({op:'menu',lang}).text;
+    const first=call({op:'menu',lang}).text;
+    assert.match(first,lang==='en'?/Strategist/:/军师/);
+    assert.doesNotMatch(first,/3\/5/);
+    const menu=call({op:'menu',lang,detail:true}).text;
     assert.match(menu,lang==='en'?/10. Personality growth/:/10. 性格成长/);
     const message=lang==='en'?'Meet at 14:30 if it rains.':'下雨的话14:30集合。';
     const replies=people.map(p=>call({op:'respond',lang,persona:p.name,message}));

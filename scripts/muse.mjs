@@ -99,7 +99,7 @@ async function main(q) {
   const profiles = readProfiles(source);
   const lang=q.lang;
   const local=lang!=='ja';
-  if (q.op==='menu') return {text:menu(lang,source)};
+  if (q.op==='menu') return {text:menu(lang,source,q.detail===true)};
   if (q.op==='profiles' && local) return profiles.map(p=>{
     const [style,rhythm,,research,work,extra]=lines(p,lang);
     return {name:label(p.name,lang),first:label(p.first,lang),second:label(p.second,lang),style,rhythm,research,work,extra};

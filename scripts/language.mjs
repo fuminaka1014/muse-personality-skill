@@ -201,14 +201,32 @@ export function localizedDecision(result,profile,task) {
   return {...out,...localizedReply(profile,{...task,message:body})};
 }
 
-export function menu(lang,markdown) {
+export function menu(lang,markdown,detail=false) {
+  if(!detail){
+    if(lang==='ja') return markdown.split('<!-- start -->')[1].split('<!-- /start -->')[0].trim().slice(7,-3).trim();
+    return lang==='en' ? `How would you like Muse to help?
+
+Listener — Hear me out first
+Strategist — Compare my options
+Inventor — Suggest new ideas
+
+Reply with a style, like “Strategist”.
+Say “List” for all eight or “Quiz” for help choosing.` : `你希望 Muse 怎么帮你？
+
+倾听者　先听我说
+军师　　帮我比较方案
+发明家　给我新点子
+
+回复一个名称就能开始，比如“军师”。
+想看全部八种性格就说“列表”，拿不准就说“测一测”。`;
+  }
   if(lang==='ja') return markdown.split('<!-- menu -->')[1].split('<!-- /menu -->')[0].trim().slice(7,-3).trim();
   const en=lang==='en';
   const titles=en?['Personality','Energy','Humor','Initiative','Curiosity','Familiarity','Speaking style','How I refer to myself','What I call you','Personality growth']:
     ['基本性格','活力','幽默感','主动性','好奇心','亲近程度','说话方式','我的自称','怎么称呼你','性格成长'];
   const values=en?['Not set','3/5','2/5','3/5','3/5','3/5','Automatic','Automatic','Not set','Off']:
     ['未设置','3/5','2/5','3/5','3/5','3/5','随性格变化','随性格变化','未指定','关闭'];
-  return [en?'Make this companion yours':'定制你的搭档',...titles.map((v,i)=>(i+1)+'. '+v+'  '+values[i]),
+  return [en?'Advanced settings':'详细设置',...titles.map((v,i)=>(i+1)+'. '+v+'  '+values[i]),
     en?'Ask for a settings summary or say “Resume my settings”.':'可以索取设置摘要，或说“恢复设置”。',
     en?'Choose a nickname. With growth on, try “lock initiative” or “unlock all traits”.':'可为搭档取名。开启成长后可说“锁定主动性”或“解锁全部性格参数”。',
     en?'Try “4 to 5”, “quiz” or “preview”. Say “apply” or “cancel”.':'可以说“把第4项调到5”“测一测”或“试试看”。说“确定”或“取消”。'].join('\n');
